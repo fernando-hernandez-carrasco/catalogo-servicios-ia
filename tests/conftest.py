@@ -1,8 +1,8 @@
-from sqlalchemy import event
-from sqlalchemy.pool import StaticPool
-from sqlmodel import SQLModel, create_engine
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine
 
 from app.database import get_session
 from app.main import app
@@ -31,6 +31,17 @@ def _enable_foreign_keys(dbapi_connection, _connection_record) -> None:
     cursor.close()
 
 
+def pytest_collection_modifyitems(items):
+    for item in items:
+        partes = item.path.parts
+        if "unit" in partes:
+            item.add_marker(pytest.mark.unit)
+        elif "integration" in partes:
+            item.add_marker(pytest.mark.integration)
+        elif "e2e" in partes:
+            item.add_marker(pytest.mark.e2e)
+
+
 @pytest.fixture
 def engine():
     test_engine = create_engine(
@@ -50,8 +61,6 @@ def engine():
 
 @pytest.fixture
 def client(engine, monkeypatch):
-    from sqlmodel import Session
-
     monkeypatch.setattr("app.main.create_db_and_tables", lambda: None)
 
     def override_session():

@@ -15,7 +15,7 @@
 </div>
 {% endif %}
 
-<form method="post" action="{{ accion }}" class="col-lg-6" novalidate>
+<form method="post" action="{{ accion }}" class="col-lg-6" novalidate data-testid="form-equipo">
   {% include "_csrf.html" %}
   <div class="mb-3">
     <label class="form-label" for="name">Nombre</label>
@@ -25,6 +25,7 @@
       id="name"
       name="name"
       value="{{ team.name }}"
+      data-testid="equipo-nombre"
     >
     {% if errors.name %}
     <div class="invalid-feedback">{{ errors.name }}</div>
@@ -38,6 +39,7 @@
       id="lead"
       name="lead"
       value="{{ team.lead }}"
+      data-testid="equipo-responsable"
     >
     {% if errors.lead %}
     <div class="invalid-feedback">{{ errors.lead }}</div>
@@ -51,12 +53,13 @@
       id="email"
       name="email"
       value="{{ team.email }}"
+      data-testid="equipo-correo"
     >
     {% if errors.email %}
     <div class="invalid-feedback">{{ errors.email }}</div>
     {% endif %}
   </div>
-  <button class="btn btn-primary" type="submit">Guardar</button>
+  <button class="btn btn-primary" type="submit" data-testid="guardar-equipo">Guardar</button>
   <a class="btn btn-outline-secondary" href="/equipos">Cancelar</a>
 </form>
 {% endblock %}

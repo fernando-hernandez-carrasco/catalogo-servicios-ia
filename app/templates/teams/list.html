@@ -5,7 +5,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h2 mb-0">Equipos</h1>
-  <a class="btn btn-primary" href="/equipos/nuevo">Nuevo equipo</a>
+  <a class="btn btn-primary" href="/equipos/nuevo" data-testid="nuevo-equipo">Nuevo equipo</a>
 </div>
 
 {% if error %}
@@ -25,7 +25,7 @@
     </thead>
     <tbody>
       {% for team in teams %}
-      <tr>
+      <tr data-testid="fila-equipo">
         <td>{{ team.name }}</td>
         <td>{{ team.lead }}</td>
         <td>{{ team.email }}</td>

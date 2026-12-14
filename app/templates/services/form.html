@@ -21,7 +21,7 @@
 </div>
 {% endif %}
 
-<form method="post" action="{{ accion }}" class="col-lg-6" novalidate>
+<form method="post" action="{{ accion }}" class="col-lg-6" novalidate data-testid="form-servicio">
   {% include "_csrf.html" %}
   <div class="mb-3">
     <label class="form-label" for="name">Nombre</label>
@@ -31,6 +31,7 @@
       id="name"
       name="name"
       value="{{ service.name }}"
+      data-testid="servicio-nombre"
     >
     {% if errors.name %}
     <div class="invalid-feedback">{{ errors.name }}</div>
@@ -46,6 +47,7 @@
       class="form-select{% if errors.team_id %} is-invalid{% endif %}"
       id="team_id"
       name="team_id"
+      data-testid="servicio-equipo"
     >
       <option value="">Selecciona un equipo</option>
       {% for team in teams %}
@@ -62,6 +64,7 @@
       class="form-select{% if errors.criticality %} is-invalid{% endif %}"
       id="criticality"
       name="criticality"
+      data-testid="servicio-criticidad"
     >
       <option value="">Selecciona la criticidad</option>
       {% for item in criticidades %}
@@ -78,6 +81,7 @@
       class="form-select{% if errors.status %} is-invalid{% endif %}"
       id="status"
       name="status"
+      data-testid="servicio-estado"
     >
       <option value="">Selecciona el estado</option>
       {% for item in estados %}
@@ -111,7 +115,7 @@
     <div class="invalid-feedback">{{ errors.repo_url }}</div>
     {% endif %}
   </div>
-  <button class="btn btn-primary" type="submit">Guardar</button>
+  <button class="btn btn-primary" type="submit" data-testid="guardar-servicio">Guardar</button>
   <a class="btn btn-outline-secondary" href="/servicios">Cancelar</a>
 </form>
 {% endblock %}

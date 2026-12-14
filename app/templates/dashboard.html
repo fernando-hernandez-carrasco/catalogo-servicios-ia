@@ -10,7 +10,7 @@
     <div class="card h-100">
       <div class="card-body">
         <h2 class="h6 text-muted">Total de servicios</h2>
-        <p class="display-6 mb-0" id="total-servicios">—</p>
+        <p class="display-6 mb-0" id="total-servicios" data-testid="total-servicios">—</p>
       </div>
     </div>
   </div>
@@ -33,7 +33,7 @@
   </div>
 </div>
 
-<div id="error-dashboard" class="alert alert-danger" role="alert" hidden>
+<div id="error-dashboard" class="alert alert-danger" role="alert" hidden data-testid="error-dashboard">
   No se pudieron cargar las cifras del dashboard.
 </div>
 
@@ -41,7 +41,7 @@
   <div class="card-body">
     <h2 class="h6">Servicios por criticidad</h2>
     <div class="mx-auto" style="max-width: 360px;">
-      <canvas id="grafico-criticidad"></canvas>
+      <canvas id="grafico-criticidad" data-testid="grafico-criticidad"></canvas>
     </div>
   </div>
 </div>

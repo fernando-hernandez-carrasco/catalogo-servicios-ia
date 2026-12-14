@@ -1,10 +1,16 @@
+import os
 from collections.abc import Generator
 from pathlib import Path
 
 from sqlalchemy import event
 from sqlmodel import Session, SQLModel, create_engine
 
-DATABASE_PATH = Path(__file__).resolve().parent.parent / "catalogo.db"
+DATABASE_PATH = Path(
+    os.environ.get(
+        "CATALOGO_DB",
+        Path(__file__).resolve().parent.parent / "catalogo.db",
+    )
+)
 DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
 
 engine = create_engine(
