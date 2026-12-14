@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard · Catálogo de Servicios TI{% endblock %}
+
+{% block content %}
+<h1 class="h2 mb-4">Dashboard</h1>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 text-muted">Total de servicios</h2>
+        <p class="display-6 mb-0" id="total-servicios">0</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 text-muted">Total de equipos</h2>
+        <p class="display-6 mb-0" id="total-equipos">0</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 text-muted">Servicios críticos activos</h2>
+        <p class="display-6 mb-0" id="criticos-activos">0</p>
+        <p class="small text-muted mb-0">Criticidad ALTA y estado ACTIVO</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <h2 class="h6">Servicios por criticidad</h2>
+    <div class="mx-auto" style="max-width: 360px;">
+      <canvas id="grafico-criticidad"></canvas>
+    </div>
+  </div>
+</div>
+
+<script
+  src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"
+  integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE"
+  crossorigin="anonymous"
+></script>
+<script>
+  fetch("/api/stats")
+    .then(function (respuesta) { return respuesta.json(); })
+    .then(function (datos) {
+      document.getElementById("total-servicios").textContent = datos.total_servicios;
+      document.getElementById("total-equipos").textContent = datos.total_equipos;
+      document.getElementById("criticos-activos").textContent = datos.servicios_criticos_activos;
+      var porCriticidad = datos.por_criticidad;
+      new Chart(document.getElementById("grafico-criticidad"), {
+        type: "doughnut",
+        data: {
+          labels: ["ALTA", "MEDIA", "BAJA"],
+          datasets: [{
+            data: [porCriticidad.ALTA, porCriticidad.MEDIA, porCriticidad.BAJA],
+            backgroundColor: ["#dc3545", "#ffc107", "#198754"]
+          }]
+        },
+        options: {
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+    });
+</script>
+{% endblock %}
