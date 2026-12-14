@@ -7,6 +7,9 @@ from fastapi.templating import Jinja2Templates
 
 from app.database import create_db_and_tables
 
+from app.routers import teams
+
+
 BASE_DIR = Path(__file__).resolve().parent
 
 
@@ -18,6 +21,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Catálogo de Servicios TI", lifespan=lifespan)
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+app.include_router(teams.router)
 
 
 @app.get("/", response_class=HTMLResponse)

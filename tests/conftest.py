@@ -1,0 +1,48 @@
+from sqlalchemy import event
+from sqlalchemy.pool import StaticPool
+from sqlmodel import SQLModel, create_engine
+import pytest
+from fastapi.testclient import TestClient
+
+from app.database import get_session
+from app.main import app
+from app.models import Service, Team
+
+
+def _enable_foreign_keys(dbapi_connection, _connection_record) -> None:
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
+@pytest.fixture
+def engine():
+    test_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    event.listen(test_engine, "connect", _enable_foreign_keys)
+    SQLModel.metadata.create_all(
+        test_engine,
+        tables=[Team.__table__, Service.__table__],
+    )
+    yield test_engine
+    SQLModel.metadata.drop_all(test_engine)
+    test_engine.dispose()
+
+
+@pytest.fixture
+def client(engine, monkeypatch):
+    from sqlmodel import Session
+
+    monkeypatch.setattr("app.main.create_db_and_tables", lambda: None)
+
+    def override_session():
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_session
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()

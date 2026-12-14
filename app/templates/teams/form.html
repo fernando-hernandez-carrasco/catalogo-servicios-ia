@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} · Catálogo de Servicios TI{% endblock %}
+
+{% block content %}
+<h1 class="h2">{{ titulo }}</h1>
+
+{% if errors %}
+<div class="alert alert-danger" role="alert">
+  <ul class="mb-0">
+    {% for mensaje in errors.values() %}
+    <li>{{ mensaje }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="post" action="{{ accion }}" class="col-lg-6" novalidate>
+  <div class="mb-3">
+    <label class="form-label" for="name">Nombre</label>
+    <input
+      class="form-control{% if errors.name %} is-invalid{% endif %}"
+      type="text"
+      id="name"
+      name="name"
+      value="{{ team.name }}"
+    >
+    {% if errors.name %}
+    <div class="invalid-feedback">{{ errors.name }}</div>
+    {% endif %}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="lead">Responsable</label>
+    <input
+      class="form-control{% if errors.lead %} is-invalid{% endif %}"
+      type="text"
+      id="lead"
+      name="lead"
+      value="{{ team.lead }}"
+    >
+    {% if errors.lead %}
+    <div class="invalid-feedback">{{ errors.lead }}</div>
+    {% endif %}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="email">Correo</label>
+    <input
+      class="form-control{% if errors.email %} is-invalid{% endif %}"
+      type="text"
+      id="email"
+      name="email"
+      value="{{ team.email }}"
+    >
+    {% if errors.email %}
+    <div class="invalid-feedback">{{ errors.email }}</div>
+    {% endif %}
+  </div>
+  <button class="btn btn-primary" type="submit">Guardar</button>
+  <a class="btn btn-outline-secondary" href="/equipos">Cancelar</a>
+</form>
+{% endblock %}
