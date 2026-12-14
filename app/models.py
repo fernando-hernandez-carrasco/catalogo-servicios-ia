@@ -1,7 +1,7 @@
 from datetime import date
 from enum import Enum
 
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, Index, text
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -19,7 +19,10 @@ class Status(str, Enum):
 
 class Team(SQLModel, table=True):
     __tablename__ = "team"
-    __table_args__ = {"sqlite_autoincrement": True}
+    __table_args__ = (
+        Index("ux_team_name_lower", text("lower(name)"), unique=True),
+        {"sqlite_autoincrement": True},
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     name: str = Field(unique=True)

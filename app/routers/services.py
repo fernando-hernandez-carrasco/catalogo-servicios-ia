@@ -1,19 +1,46 @@
 from datetime import date
-from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
-from sqlalchemy import or_
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session, col, select
 
+from app.csrf import exigir_csrf
 from app.database import get_session
 from app.models import Criticality, Service, Status, Team
+from app.templating import templates
 
 router = APIRouter(prefix="/servicios", tags=["servicios"])
-templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
+
+_REEMPLAZOS = (
+    ("Á", "a"),
+    ("á", "a"),
+    ("À", "a"),
+    ("à", "a"),
+    ("É", "e"),
+    ("é", "e"),
+    ("È", "e"),
+    ("è", "e"),
+    ("Í", "i"),
+    ("í", "i"),
+    ("Ì", "i"),
+    ("ì", "i"),
+    ("Ó", "o"),
+    ("ó", "o"),
+    ("Ò", "o"),
+    ("ò", "o"),
+    ("Ú", "u"),
+    ("ú", "u"),
+    ("Ù", "u"),
+    ("ù", "u"),
+    ("Ü", "u"),
+    ("ü", "u"),
+    ("Ñ", "n"),
+    ("ñ", "n"),
+)
 
 
 def _codigo(valor: Criticality | Status | str) -> str:
@@ -125,6 +152,25 @@ def _filtros_vacios() -> dict:
     return {"q": "", "team_id": None, "criticality": "", "status": ""}
 
 
+def _plegar_texto(texto: str) -> str:
+    for origen, destino in _REEMPLAZOS:
+        texto = texto.replace(origen, destino)
+    return texto.lower()
+
+
+def _plegar_columna(columna):
+    expresion = columna
+    for origen, destino in _REEMPLAZOS:
+        expresion = func.replace(expresion, origen, destino)
+    return func.lower(expresion)
+
+
+def _patron_like(texto: str) -> str:
+    plegado = _plegar_texto(texto)
+    escapado = plegado.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escapado}%"
+
+
 def _servicios(
     session: Session,
     q: str = "",
@@ -135,12 +181,12 @@ def _servicios(
     statement = select(Service).options(selectinload(Service.team))
     texto = q.strip()
     if texto:
-        patron = f"%{texto}%"
+        patron = _patron_like(texto)
         statement = statement.where(
             or_(
-                col(Service.name).ilike(patron),
-                col(Service.description).ilike(patron),
-                col(Service.technology).ilike(patron),
+                _plegar_columna(col(Service.name)).like(patron, escape="\\"),
+                _plegar_columna(col(Service.description)).like(patron, escape="\\"),
+                _plegar_columna(col(Service.technology)).like(patron, escape="\\"),
             )
         )
     if team_id is not None:
@@ -218,15 +264,30 @@ def listar(
     status: str = "",
     session: Session = Depends(get_session),
 ):
-    equipo_id = int(team_id) if team_id.strip().isdigit() else None
-    try:
-        criticidad = Criticality(criticality) if criticality.strip() else None
-    except ValueError:
-        criticidad = None
-    try:
-        estado = Status(status) if status.strip() else None
-    except ValueError:
-        estado = None
+    mensajes: list[str] = []
+    team_raw = team_id.strip()
+    if team_raw.isdigit():
+        equipo_id = int(team_raw)
+    elif team_raw:
+        equipo_id = None
+        mensajes.append("El equipo no es válido.")
+    else:
+        equipo_id = None
+
+    criticidad = None
+    if criticality.strip():
+        try:
+            criticidad = Criticality(criticality.strip())
+        except ValueError:
+            mensajes.append("La criticidad no es válida.")
+
+    estado = None
+    if status.strip():
+        try:
+            estado = Status(status.strip())
+        except ValueError:
+            mensajes.append("El estado no es válido.")
+
     filtros = {
         "q": q.strip(),
         "team_id": equipo_id,
@@ -239,9 +300,10 @@ def listar(
         _contexto_listado(
             session,
             _servicios(session, filtros["q"], equipo_id, criticidad, estado),
-            None,
+            " ".join(mensajes) if mensajes else None,
             filtros,
         ),
+        status_code=400 if mensajes else 200,
     )
 
 
@@ -250,7 +312,7 @@ def nuevo(request: Request, session: Session = Depends(get_session)):
     return _formulario(request, session, "Nuevo servicio", "/servicios", _vacio(), {})
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(exigir_csrf)])
 def crear(
     request: Request,
     name: str = Form(""),
@@ -271,7 +333,16 @@ def crear(
         )
 
     session.add(Service(**parsed, created_at=date.today()))
-    session.commit()
+    if not _confirmar(session):
+        return _formulario(
+            request,
+            session,
+            "Nuevo servicio",
+            "/servicios",
+            datos,
+            {"team_id": "El servicio debe pertenecer a un equipo."},
+            status_code=400,
+        )
     return RedirectResponse(url="/servicios", status_code=303)
 
 
@@ -294,7 +365,7 @@ def formulario_editar(
     )
 
 
-@router.post("/{service_id}/editar")
+@router.post("/{service_id}/editar", dependencies=[Depends(exigir_csrf)])
 def editar(
     request: Request,
     service_id: int,
@@ -328,8 +399,26 @@ def editar(
     service.technology = parsed["technology"]
     service.repo_url = parsed["repo_url"]
     session.add(service)
-    session.commit()
+    if not _confirmar(session):
+        return _formulario(
+            request,
+            session,
+            "Editar servicio",
+            accion,
+            datos,
+            {"team_id": "El servicio debe pertenecer a un equipo."},
+            status_code=400,
+        )
     return RedirectResponse(url="/servicios", status_code=303)
+
+
+def _confirmar(session: Session) -> bool:
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        return False
+    return True
 
 
 @router.get("/{service_id}/eliminar", response_class=HTMLResponse)
@@ -348,7 +437,7 @@ def confirmar_eliminar(
     )
 
 
-@router.post("/{service_id}/eliminar")
+@router.post("/{service_id}/eliminar", dependencies=[Depends(exigir_csrf)])
 def eliminar(
     request: Request,
     service_id: int,

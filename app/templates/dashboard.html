@@ -10,7 +10,7 @@
     <div class="card h-100">
       <div class="card-body">
         <h2 class="h6 text-muted">Total de servicios</h2>
-        <p class="display-6 mb-0" id="total-servicios">0</p>
+        <p class="display-6 mb-0" id="total-servicios">—</p>
       </div>
     </div>
   </div>
@@ -18,7 +18,7 @@
     <div class="card h-100">
       <div class="card-body">
         <h2 class="h6 text-muted">Total de equipos</h2>
-        <p class="display-6 mb-0" id="total-equipos">0</p>
+        <p class="display-6 mb-0" id="total-equipos">—</p>
       </div>
     </div>
   </div>
@@ -26,11 +26,15 @@
     <div class="card h-100">
       <div class="card-body">
         <h2 class="h6 text-muted">Servicios críticos activos</h2>
-        <p class="display-6 mb-0" id="criticos-activos">0</p>
+        <p class="display-6 mb-0" id="criticos-activos">—</p>
         <p class="small text-muted mb-0">Criticidad ALTA y estado ACTIVO</p>
       </div>
     </div>
   </div>
+</div>
+
+<div id="error-dashboard" class="alert alert-danger" role="alert" hidden>
+  No se pudieron cargar las cifras del dashboard.
 </div>
 
 <div class="card">
@@ -48,13 +52,28 @@
   crossorigin="anonymous"
 ></script>
 <script>
+  var aviso = document.getElementById("error-dashboard");
   fetch("/api/stats")
-    .then(function (respuesta) { return respuesta.json(); })
+    .then(function (respuesta) {
+      if (!respuesta.ok) {
+        throw new Error("stats");
+      }
+      return respuesta.json();
+    })
     .then(function (datos) {
+      var porCriticidad = datos.por_criticidad;
+      if (
+        typeof datos.total_servicios !== "number" ||
+        typeof datos.total_equipos !== "number" ||
+        typeof datos.servicios_criticos_activos !== "number" ||
+        !porCriticidad ||
+        typeof Chart !== "function"
+      ) {
+        throw new Error("stats");
+      }
       document.getElementById("total-servicios").textContent = datos.total_servicios;
       document.getElementById("total-equipos").textContent = datos.total_equipos;
       document.getElementById("criticos-activos").textContent = datos.servicios_criticos_activos;
-      var porCriticidad = datos.por_criticidad;
       new Chart(document.getElementById("grafico-criticidad"), {
         type: "doughnut",
         data: {
@@ -68,6 +87,9 @@
           plugins: { legend: { position: "bottom" } }
         }
       });
+    })
+    .catch(function () {
+      aviso.hidden = false;
     });
 </script>
 {% endblock %}

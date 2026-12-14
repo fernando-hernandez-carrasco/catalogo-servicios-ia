@@ -32,6 +32,7 @@
         <td class="text-end">
           <a class="btn btn-sm btn-outline-primary" href="/equipos/{{ team.id }}/editar">Editar</a>
           <form class="d-inline" method="post" action="/equipos/{{ team.id }}/eliminar">
+            {% include "_csrf.html" %}
             <button class="btn btn-sm btn-outline-danger" type="submit">Eliminar</button>
           </form>
         </td>

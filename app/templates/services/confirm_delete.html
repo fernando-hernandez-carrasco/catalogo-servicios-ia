@@ -7,6 +7,7 @@
 <p>¿Confirmar la eliminación del servicio?</p>
 <p><strong>{{ service.name }}</strong></p>
 <form method="post" action="/servicios/{{ service.id }}/eliminar">
+  {% include "_csrf.html" %}
   <button class="btn btn-danger" type="submit">Eliminar</button>
   <a class="btn btn-outline-secondary" href="/servicios">Cancelar</a>
 </form>

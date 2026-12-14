@@ -16,6 +16,7 @@
 {% endif %}
 
 <form method="post" action="{{ accion }}" class="col-lg-6" novalidate>
+  {% include "_csrf.html" %}
   <div class="mb-3">
     <label class="form-label" for="name">Nombre</label>
     <input

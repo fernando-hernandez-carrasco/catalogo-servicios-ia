@@ -5,11 +5,15 @@ RF-02: un equipo con servicios asociados no se elimina y se muestra un mensaje.
 RF-08: el nombre es obligatorio y único; el correo es válido.
 El esquema exige además lead y email NOT NULL.
 
-Correo válido: texto, una @, dominio con al menos un punto, sin espacios.
+Correo válido: una sola @, sin puntos seguidos, dominio con etiquetas y una
+terminación de al menos dos letras.
+Nombre único: no distingue mayúsculas.
 """
 
 from datetime import date
 
+import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.models import Criticality, Service, Status, Team
@@ -112,6 +116,7 @@ def test_no_elimina_equipo_con_servicios(client, engine):
 
     response = client.post(f"/equipos/{team_id}/eliminar")
 
+    assert response.status_code == 409
     assert "No se puede eliminar el equipo porque tiene servicios asociados." in response.text
     assert "Plataforma" in response.text
     assert len(_equipos(engine)) == 1
@@ -156,13 +161,65 @@ def test_correo_en_blanco_no_se_guarda(client, engine):
     assert _equipos(engine) == []
 
 
+def test_nombre_unico_sin_distinguir_mayusculas(client, engine):
+    _crear(client, name="Plataforma")
+
+    response = _crear(client, name="plataforma", lead="Luis Pérez", email="luis@empresa.com")
+
+    assert "Ya existe un equipo con ese nombre." in response.text
+    assert len(_equipos(engine)) == 1
+
+
+def test_la_base_rechaza_el_mismo_nombre_en_otra_caja(engine):
+    with Session(engine) as session:
+        session.add(Team(name="Plataforma", lead="Ana López", email="ana@empresa.com"))
+        session.commit()
+        session.add(Team(name="plataforma", lead="Luis Pérez", email="luis@empresa.com"))
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
 def test_correo_invalido_no_se_guarda(client, engine):
     sin_arroba = _crear(client, email="no-es-correo")
     sin_punto = _crear(client, name="Datos", lead="Luis Pérez", email="ana@empresa")
+    dominio_corto = _crear(client, name="Riesgo", lead="Marta Díaz", email="a@b.c")
+    puntos_dobles = _crear(client, name="Core", lead="Marta Díaz", email="a@dominio..com")
 
     assert "El correo no es válido." in sin_arroba.text
     assert "El correo no es válido." in sin_punto.text
+    assert "El correo no es válido." in dominio_corto.text
+    assert "El correo no es válido." in puntos_dobles.text
     assert _equipos(engine) == []
+
+
+def test_post_con_token_invalido_no_guarda(client, engine):
+    response = client.post(
+        "/equipos",
+        data={
+            "name": "Plataforma",
+            "lead": "Ana López",
+            "email": "ana@empresa.com",
+            "csrf_token": "no-valido",
+        },
+    )
+
+    assert response.status_code == 403
+    assert "Vuelve a cargar la página e inténtalo de nuevo." in response.text
+    assert _equipos(engine) == []
+
+
+def test_id_que_no_es_numero_responde_en_espanol(client):
+    response = client.get("/equipos/abc/editar")
+
+    assert response.status_code == 422
+    assert "La solicitud no es válida." in response.text
+
+
+def test_pagina_desconocida_responde_en_espanol(client):
+    response = client.get("/no-existe")
+
+    assert response.status_code == 404
+    assert "Página no encontrada." in response.text
 
 
 def test_responsable_en_blanco_no_se_guarda(client, engine):

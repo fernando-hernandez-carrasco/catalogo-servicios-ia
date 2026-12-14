@@ -29,6 +29,10 @@ def create_db_and_tables() -> None:
         engine,
         tables=[Team.__table__, Service.__table__],
     )
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ux_team_name_lower ON team (lower(name))"
+        )
 
 
 def get_session() -> Generator[Session, None, None]:

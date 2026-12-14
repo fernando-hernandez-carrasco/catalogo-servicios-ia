@@ -32,6 +32,18 @@ def _crear_servicio(client, team_id, name, criticality, status):
     )
 
 
+def test_dashboard_muestra_las_cifras_y_el_grafico(client):
+    pagina = client.get("/dashboard")
+
+    assert pagina.status_code == 200
+    assert "Total de servicios" in pagina.text
+    assert "Total de equipos" in pagina.text
+    assert "Servicios críticos activos" in pagina.text
+    assert 'id="grafico-criticidad"' in pagina.text
+    assert "/api/stats" in pagina.text
+    assert "No se pudieron cargar las cifras del dashboard." in pagina.text
+
+
 def test_api_stats_cuenta_totales_criticos_activos_y_criticidad(client, engine):
     _crear_equipo(client, "Plataforma")
     _crear_equipo(client, "Datos")

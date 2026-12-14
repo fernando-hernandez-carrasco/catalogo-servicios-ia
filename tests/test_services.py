@@ -9,6 +9,7 @@ RF-02: no se puede borrar un equipo que tiene servicios.
 El esquema exige criticidad y estado dentro de sus valores, y created_at.
 
 URL válida: http o https, con servidor y sin espacios. Vacía se guarda como NULL.
+La búsqueda trata % y _ como texto, y no distingue acentos ni mayúsculas.
 Badges: ALTA rojo (text-bg-danger), MEDIA amarillo (text-bg-warning), BAJA verde (text-bg-success).
 """
 
@@ -342,6 +343,47 @@ def test_buscar_en_nombre_descripcion_o_tecnologia(client, engine):
         ["Motor de fraude", "Estado de cuenta"],
     )
     _visibles(por_tecnologia, ["API de pagos", "Motor de fraude"], ["Billetera virtual", "Estado de cuenta"])
+    por_acento = client.get("/servicios", params={"q": "evalua"})
+    _visibles(por_acento, ["Motor de fraude"], ["API de pagos", "Billetera virtual", "Estado de cuenta"])
+
+
+def test_la_busqueda_trata_comodines_como_texto(client, engine):
+    _crear_equipo(client)
+    team_id = _id_equipo(engine)
+    _crear_servicio(client, team_id, name="Cobertura 100%", description="Informe", technology="SQL")
+    _crear_servicio(
+        client,
+        team_id,
+        name="Job diario",
+        description="Tarea",
+        technology="core_batch",
+        criticality="BAJA",
+        status="ACTIVO",
+    )
+
+    por_porcentaje = client.get("/servicios", params={"q": "%"})
+    por_guion = client.get("/servicios", params={"q": "_"})
+    por_frase = client.get("/servicios", params={"q": "100%"})
+
+    _visibles(por_porcentaje, ["Cobertura 100%"], ["Job diario"])
+    _visibles(por_guion, ["Job diario"], ["Cobertura 100%"])
+    _visibles(por_frase, ["Cobertura 100%"], ["Job diario"])
+
+
+def test_filtro_invalido_avisa_y_no_se_aplica(client, engine):
+    _catalogo_busqueda(client, engine)
+
+    criticidad = client.get("/servicios", params={"criticality": "URGENTE"})
+    estado = client.get("/servicios", params={"status": "ROTO"})
+    equipo = client.get("/servicios", params={"team_id": "abc"})
+
+    assert criticidad.status_code == 400
+    assert "La criticidad no es válida." in criticidad.text
+    assert estado.status_code == 400
+    assert "El estado no es válido." in estado.text
+    assert equipo.status_code == 400
+    assert "El equipo no es válido." in equipo.text
+    _visibles(criticidad, TODOS, [])
 
 
 def test_filtrar_por_equipo_criticidad_y_estado(client, engine):

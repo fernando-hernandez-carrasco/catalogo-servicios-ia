@@ -1,26 +1,41 @@
 import re
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from app.csrf import exigir_csrf
 from app.database import get_session
 from app.models import Service, Team
+from app.templating import templates
 
 router = APIRouter(prefix="/equipos", tags=["equipos"])
-templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
 
-_CORREO_VALIDO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_LOCAL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?")
+_DOMINIO = re.compile(
+    r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}"
+)
+_MENSAJE_CON_SERVICIOS = "No se puede eliminar el equipo porque tiene servicios asociados."
+
+
+def _correo_valido(email: str) -> bool:
+    if email.count("@") != 1 or ".." in email:
+        return False
+    local, dominio = email.split("@")
+    if _LOCAL.fullmatch(local) is None or _DOMINIO.fullmatch(dominio) is None:
+        return False
+    return True
 
 
 def _nombre_en_uso(session: Session, name: str, team_id: int | None) -> bool:
-    statement = select(Team).where(Team.name == name)
-    if team_id is not None:
-        statement = statement.where(Team.id != team_id)
-    return session.exec(statement).first() is not None
+    objetivo = name.casefold()
+    for team in session.exec(select(Team)).all():
+        if team.id == team_id:
+            continue
+        if team.name.casefold() == objetivo:
+            return True
+    return False
 
 
 def _validar(
@@ -45,7 +60,7 @@ def _validar(
 
     if email == "":
         errors["email"] = "El correo es obligatorio."
-    elif _CORREO_VALIDO.fullmatch(email) is None:
+    elif not _correo_valido(email):
         errors["email"] = "El correo no es válido."
 
     return errors, name, lead, email
@@ -92,7 +107,7 @@ def nuevo(request: Request):
     return _formulario(request, "Nuevo equipo", "/equipos", "", "", "", {})
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(exigir_csrf)])
 def crear(
     request: Request,
     name: str = Form(""),
@@ -143,7 +158,7 @@ def formulario_editar(
     )
 
 
-@router.post("/{team_id}/editar")
+@router.post("/{team_id}/editar", dependencies=[Depends(exigir_csrf)])
 def editar(
     request: Request,
     team_id: int,
@@ -183,7 +198,7 @@ def editar(
     return RedirectResponse(url="/equipos", status_code=303)
 
 
-@router.post("/{team_id}/eliminar")
+@router.post("/{team_id}/eliminar", dependencies=[Depends(exigir_csrf)])
 def eliminar(
     request: Request,
     team_id: int,
@@ -202,15 +217,21 @@ def eliminar(
         select(Service).where(Service.team_id == team.id)
     ).first()
     if tiene_servicios is not None:
-        return templates.TemplateResponse(
-            request,
-            "teams/list.html",
-            {
-                "teams": _equipos(session),
-                "error": "No se puede eliminar el equipo porque tiene servicios asociados.",
-            },
-        )
+        return _rechazar_borrado(request, session)
 
     session.delete(team)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        return _rechazar_borrado(request, session)
     return RedirectResponse(url="/equipos", status_code=303)
+
+
+def _rechazar_borrado(request: Request, session: Session):
+    return templates.TemplateResponse(
+        request,
+        "teams/list.html",
+        {"teams": _equipos(session), "error": _MENSAJE_CON_SERVICIOS},
+        status_code=409,
+    )

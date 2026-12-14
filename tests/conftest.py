@@ -9,6 +9,22 @@ from app.main import app
 from app.models import Service, Team
 
 
+class ClienteConCsrf(TestClient):
+    """Las pruebas de negocio envían el token que la página pondría en el formulario."""
+
+    def post(self, url, **kwargs):
+        data = kwargs.get("data")
+        token_explicito = isinstance(data, dict) and "csrf_token" in data
+        if "csrf_token" not in self.cookies:
+            self.get("/")
+        if isinstance(data, dict):
+            if not token_explicito:
+                kwargs["data"] = {**data, "csrf_token": self.cookies.get("csrf_token")}
+        elif data is None:
+            kwargs["data"] = {"csrf_token": self.cookies.get("csrf_token")}
+        return super().post(url, **kwargs)
+
+
 def _enable_foreign_keys(dbapi_connection, _connection_record) -> None:
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
@@ -43,6 +59,6 @@ def client(engine, monkeypatch):
             yield session
 
     app.dependency_overrides[get_session] = override_session
-    with TestClient(app) as test_client:
+    with ClienteConCsrf(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
