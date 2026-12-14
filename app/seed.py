@@ -8,7 +8,7 @@ from app.models import Criticality, Service, Status, Team
 EQUIPOS = [
     ("Banca Digital", "Ana López", "ana.lopez@bancoandino.com"),
     ("Medios de Pago", "Luis Pérez", "luis.perez@bancoandino.com"),
-    ("Riesgo y Cumplimiento", "María Gómez", "maria.gomez@bancoandino.com"),
+    ("Riesgo y Cumplimiento", "Edith Tayopanta", "edith.tayopanta@bancoandino.com"),
     ("Core Bancario", "Carlos Ruiz", "carlos.ruiz@bancoandino.com"),
     ("Datos y Analítica", "Elena Vargas", "elena.vargas@bancoandino.com"),
 ]

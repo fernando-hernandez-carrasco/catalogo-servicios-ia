@@ -5,8 +5,9 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.database import get_session
 from app.models import Criticality, Service, Status, Team
@@ -120,12 +121,52 @@ def _validar(
     return errors, datos, parsed
 
 
-def _servicios(session: Session) -> list[Service]:
-    return list(
-        session.exec(
-            select(Service).options(selectinload(Service.team)).order_by(Service.name)
-        ).all()
-    )
+def _filtros_vacios() -> dict:
+    return {"q": "", "team_id": None, "criticality": "", "status": ""}
+
+
+def _servicios(
+    session: Session,
+    q: str = "",
+    team_id: int | None = None,
+    criticality: Criticality | None = None,
+    status: Status | None = None,
+) -> list[Service]:
+    statement = select(Service).options(selectinload(Service.team))
+    texto = q.strip()
+    if texto:
+        patron = f"%{texto}%"
+        statement = statement.where(
+            or_(
+                col(Service.name).ilike(patron),
+                col(Service.description).ilike(patron),
+                col(Service.technology).ilike(patron),
+            )
+        )
+    if team_id is not None:
+        statement = statement.where(Service.team_id == team_id)
+    if criticality is not None:
+        statement = statement.where(Service.criticality == criticality)
+    if status is not None:
+        statement = statement.where(Service.status == status)
+    return list(session.exec(statement.order_by(Service.name)).all())
+
+
+def _contexto_listado(
+    session: Session,
+    services: list[Service],
+    error: str | None,
+    filtros: dict,
+):
+    teams = list(session.exec(select(Team).order_by(Team.name)).all())
+    return {
+        "services": services,
+        "error": error,
+        "filtros": filtros,
+        "teams": teams,
+        "criticidades": list(Criticality),
+        "estados": list(Status),
+    }
 
 
 def _formulario(
@@ -158,17 +199,49 @@ def _no_encontrado(request: Request, session: Session):
     return templates.TemplateResponse(
         request,
         "services/list.html",
-        {"services": _servicios(session), "error": "Servicio no encontrado."},
+        _contexto_listado(
+            session,
+            _servicios(session),
+            "Servicio no encontrado.",
+            _filtros_vacios(),
+        ),
         status_code=404,
     )
 
 
 @router.get("", response_class=HTMLResponse)
-def listar(request: Request, session: Session = Depends(get_session)):
+def listar(
+    request: Request,
+    q: str = "",
+    team_id: str = "",
+    criticality: str = "",
+    status: str = "",
+    session: Session = Depends(get_session),
+):
+    equipo_id = int(team_id) if team_id.strip().isdigit() else None
+    try:
+        criticidad = Criticality(criticality) if criticality.strip() else None
+    except ValueError:
+        criticidad = None
+    try:
+        estado = Status(status) if status.strip() else None
+    except ValueError:
+        estado = None
+    filtros = {
+        "q": q.strip(),
+        "team_id": equipo_id,
+        "criticality": criticidad.value if criticidad else "",
+        "status": estado.value if estado else "",
+    }
     return templates.TemplateResponse(
         request,
         "services/list.html",
-        {"services": _servicios(session), "error": None},
+        _contexto_listado(
+            session,
+            _servicios(session, filtros["q"], equipo_id, criticidad, estado),
+            None,
+            filtros,
+        ),
     )
 
 

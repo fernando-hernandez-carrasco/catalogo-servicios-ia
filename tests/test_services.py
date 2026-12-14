@@ -2,6 +2,8 @@
 
 RF-03: crear, listar, editar y eliminar servicios.
 RF-04: todo servicio pertenece a un único equipo.
+RF-05: buscar por texto en nombre, descripción o tecnología.
+RF-06: filtrar por equipo, criticidad y estado, de forma combinable.
 RF-08: el nombre del servicio es obligatorio; la URL del repositorio es válida o vacía.
 RF-02: no se puede borrar un equipo que tiene servicios.
 El esquema exige criticidad y estado dentro de sus valores, y created_at.
@@ -137,7 +139,6 @@ def test_editar_servicio_cambia_de_equipo_y_conserva_la_fecha(client, engine):
     assert "text-bg-success" in response.text
     assert "BAJA" in response.text
     assert "EN_DESARROLLO" in response.text
-    assert "Plataforma" not in response.text
     guardados = _servicios(engine)
     assert len(guardados) == 1
     servicio = guardados[0]
@@ -269,3 +270,112 @@ def test_no_se_puede_borrar_equipo_con_servicios(client, engine):
     with Session(engine) as session:
         assert session.get(Team, team_id) is not None
     assert len(_servicios(engine)) == 1
+
+
+def _catalogo_busqueda(client, engine):
+    _crear_equipo(client, name="Plataforma")
+    _crear_equipo(client, name="Datos")
+    plataforma_id = _id_equipo(engine, "Plataforma")
+    datos_id = _id_equipo(engine, "Datos")
+    _crear_servicio(
+        client,
+        plataforma_id,
+        name="API de pagos",
+        description="Cobra tarjetas",
+        technology="Python",
+        criticality="ALTA",
+        status="ACTIVO",
+    )
+    _crear_servicio(
+        client,
+        datos_id,
+        name="Motor de fraude",
+        description="Evalúa transacciones",
+        technology="Python",
+        criticality="ALTA",
+        status="ACTIVO",
+    )
+    _crear_servicio(
+        client,
+        plataforma_id,
+        name="Billetera virtual",
+        description="Pagos con QR",
+        technology="Go",
+        criticality="MEDIA",
+        status="EN_DESARROLLO",
+    )
+    _crear_servicio(
+        client,
+        datos_id,
+        name="Estado de cuenta",
+        description="Extracto mensual",
+        technology="PHP",
+        criticality="BAJA",
+        status="DEPRECADO",
+    )
+    return plataforma_id, datos_id
+
+
+def _visibles(response, presentes, ausentes):
+    for nombre in presentes:
+        assert nombre in response.text
+    for nombre in ausentes:
+        assert nombre not in response.text
+
+
+TODOS = ["API de pagos", "Motor de fraude", "Billetera virtual", "Estado de cuenta"]
+
+
+def test_buscar_en_nombre_descripcion_o_tecnologia(client, engine):
+    _catalogo_busqueda(client, engine)
+
+    por_nombre = client.get("/servicios", params={"q": "fraude"})
+    por_descripcion = client.get("/servicios", params={"q": "tarjetas"})
+    por_descripcion_sin_mayusculas = client.get("/servicios", params={"q": "pagos"})
+    por_tecnologia = client.get("/servicios", params={"q": "python"})
+
+    _visibles(por_nombre, ["Motor de fraude"], ["API de pagos", "Billetera virtual", "Estado de cuenta"])
+    _visibles(por_descripcion, ["API de pagos"], ["Motor de fraude", "Billetera virtual", "Estado de cuenta"])
+    _visibles(
+        por_descripcion_sin_mayusculas,
+        ["API de pagos", "Billetera virtual"],
+        ["Motor de fraude", "Estado de cuenta"],
+    )
+    _visibles(por_tecnologia, ["API de pagos", "Motor de fraude"], ["Billetera virtual", "Estado de cuenta"])
+
+
+def test_filtrar_por_equipo_criticidad_y_estado(client, engine):
+    plataforma_id, _datos_id = _catalogo_busqueda(client, engine)
+
+    por_equipo = client.get("/servicios", params={"team_id": plataforma_id})
+    por_criticidad = client.get("/servicios", params={"criticality": "BAJA"})
+    por_estado = client.get("/servicios", params={"status": "EN_DESARROLLO"})
+
+    _visibles(por_equipo, ["API de pagos", "Billetera virtual"], ["Motor de fraude", "Estado de cuenta"])
+    _visibles(por_criticidad, ["Estado de cuenta"], ["API de pagos", "Motor de fraude", "Billetera virtual"])
+    _visibles(por_estado, ["Billetera virtual"], ["API de pagos", "Motor de fraude", "Estado de cuenta"])
+
+
+def test_filtros_combinados(client, engine):
+    plataforma_id, datos_id = _catalogo_busqueda(client, engine)
+
+    respuesta = client.get(
+        "/servicios",
+        params={"team_id": plataforma_id, "criticality": "ALTA", "status": "ACTIVO"},
+    )
+    con_texto = client.get("/servicios", params={"q": "python", "team_id": datos_id})
+
+    _visibles(respuesta, ["API de pagos"], ["Motor de fraude", "Billetera virtual", "Estado de cuenta"])
+    _visibles(con_texto, ["Motor de fraude"], ["API de pagos", "Billetera virtual", "Estado de cuenta"])
+
+
+def test_limpiar_filtros_muestra_el_listado_completo(client, engine):
+    _catalogo_busqueda(client, engine)
+
+    filtrado = client.get("/servicios", params={"q": "fraude"})
+    limpio = client.get("/servicios")
+
+    assert 'href="/servicios"' in filtrado.text
+    assert "Limpiar filtros" in filtrado.text
+    _visibles(filtrado, ["Motor de fraude"], ["API de pagos", "Billetera virtual", "Estado de cuenta"])
+    _visibles(limpio, TODOS, [])

@@ -8,6 +8,51 @@
   <a class="btn btn-primary" href="/servicios/nuevo">Nuevo servicio</a>
 </div>
 
+<form method="get" action="/servicios" class="row g-2 align-items-end mb-3">
+  <div class="col-12 col-lg-4">
+    <label class="form-label" for="q">Buscar</label>
+    <input
+      class="form-control"
+      type="search"
+      id="q"
+      name="q"
+      value="{{ filtros.q }}"
+      placeholder="Nombre, descripción o tecnología"
+    >
+  </div>
+  <div class="col-12 col-md-4 col-lg-2">
+    <label class="form-label" for="team_id">Equipo</label>
+    <select class="form-select" id="team_id" name="team_id">
+      <option value=""{% if not filtros.team_id %} selected{% endif %}>Todos</option>
+      {% for team in teams %}
+      <option value="{{ team.id }}"{% if filtros.team_id == team.id %} selected{% endif %}>{{ team.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-12 col-md-4 col-lg-2">
+    <label class="form-label" for="criticality">Criticidad</label>
+    <select class="form-select" id="criticality" name="criticality">
+      <option value=""{% if not filtros.criticality %} selected{% endif %}>Todas</option>
+      {% for item in criticidades %}
+      <option value="{{ item.value }}"{% if filtros.criticality == item.value %} selected{% endif %}>{{ item.value }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-12 col-md-4 col-lg-2">
+    <label class="form-label" for="status">Estado</label>
+    <select class="form-select" id="status" name="status">
+      <option value=""{% if not filtros.status %} selected{% endif %}>Todos</option>
+      {% for item in estados %}
+      <option value="{{ item.value }}"{% if filtros.status == item.value %} selected{% endif %}>{{ item.value }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-primary" type="submit">Buscar</button>
+    <a class="btn btn-outline-secondary" href="/servicios">Limpiar filtros</a>
+  </div>
+</form>
+
 {% if error %}
 <div class="alert alert-danger" role="alert">{{ error }}</div>
 {% endif %}
@@ -59,6 +104,8 @@
     </tbody>
   </table>
 </div>
+{% elif filtros.q or filtros.team_id or filtros.criticality or filtros.status %}
+<p>No hay servicios que coincidan con la búsqueda.</p>
 {% else %}
 <p>No hay servicios registrados.</p>
 {% endif %}
