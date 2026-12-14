@@ -60,20 +60,51 @@ python -m app.seed
 
 La salida indica cuántos equipos y servicios se insertaron de 5 y de 20. Reinicia uvicorn si ya estaba en marcha y no ves los datos.
 
-## Pruebas
+## Entorno de pruebas
+
+Hace falta el mismo Python 3.11 de la aplicación, con el entorno virtual activado. Las dependencias de prueba están en `requirements-dev.txt`: pytest, pytest-cov, pytest-html, pytest-playwright y httpx.
+
+Las pruebas unitarias y de integración usan SQLite en memoria y no modifican `catalogo.db`. Las E2E levantan su propio servidor con una base temporal.
+
+### Instalación
 
 ```bash
-python -m pytest
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m playwright install chromium
 ```
 
-Cobertura del paquete `app` (herramienta aparte, no forma parte de la aplicación):
+En Windows, con el entorno activado, los mismos comandos valen desde `python`. El navegador de Playwright solo hace falta para las pruebas E2E. `scripts/run_tests.sh` abre Google Chrome, así que ese script pide Chrome instalado.
+
+### Ejecución
+
+`python -m pytest` corre las pruebas unitarias y las de integración. Las E2E quedan fuera por el marcador de `pytest.ini`, que también mide la cobertura de `app`.
+
+| Tipo | Comando |
+| --- | --- |
+| Unitarias | `python -m pytest -m unit` |
+| Integración | `python -m pytest -m integration` |
+| E2E | `python -m pytest -m e2e` |
+| Las tres | `./scripts/run_tests.sh` |
+
+El script ejecuta unitarias, integración y, al final, las E2E con el navegador visible.
+
+### Informes
+
+Al terminar pytest, la cobertura sale en la terminal y en `htmlcov/index.html`.
+
+El informe de la sesión de pytest se genera aparte:
 
 ```bash
-python -m pip install pytest-cov
-python -m pytest --cov=app --cov-report=term-missing
+python -m pytest --html=report.html --self-contained-html
 ```
 
-Las pruebas usan una base en memoria y no modifican `catalogo.db`.
+Abre `report.html` en el navegador. Las capturas de cada flujo E2E quedan en `reports/e2e/`. `htmlcov/`, `report.html` y `reports/` no se versionan.
+
+### CI
+
+El workflow `.github/workflows/tests.yml` se llama **Pruebas**. Corre solo en GitHub, en cada push y en cada pull request, con Ubuntu y Python 3.11. Instala las dependencias, instala Chromium de Playwright y ejecuta `pytest` con cobertura y con `report.html`. Por el `pytest.ini`, esa corrida incluye unitarias e integración.
+
+Para lanzarlo, sube la rama o abre un pull request. El resultado está en la pestaña **Actions** del repositorio. Al terminar el job se descargan dos artefactos: `report.html` y `coverage` (el HTML de `htmlcov/`), también si alguna prueba falla.
 
 ## Estructura del proyecto
 
@@ -91,8 +122,14 @@ catalogo-servicios-ia/
 │   │   ├── services.py      # /servicios
 │   │   └── dashboard.py     # /dashboard y /api/stats
 │   └── templates/           # HTML (Bootstrap 5)
-├── tests/                   # pytest
+├── tests/
+│   ├── unit/                # pytest -m unit
+│   ├── integration/         # pytest -m integration
+│   └── e2e/                 # pytest -m e2e
+├── scripts/run_tests.sh     # Unitarias, integración y E2E
+├── .github/workflows/tests.yml
 ├── docs/01-diseno.md        # Requisitos
 ├── requirements.txt
+├── requirements-dev.txt     # pytest, cobertura, Playwright
 └── catalogo.db              # Se crea al ejecutar; no se versiona
 ```
