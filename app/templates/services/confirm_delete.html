@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Eliminar servicio · Catálogo de Servicios TI{% endblock %}
+
+{% block content %}
+<h1 class="h2">Eliminar servicio</h1>
+<p>¿Confirmar la eliminación del servicio?</p>
+<p><strong>{{ service.name }}</strong></p>
+<form method="post" action="/servicios/{{ service.id }}/eliminar">
+  <button class="btn btn-danger" type="submit">Eliminar</button>
+  <a class="btn btn-outline-secondary" href="/servicios">Cancelar</a>
+</form>
+{% endblock %}

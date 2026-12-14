@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Servicios · Catálogo de Servicios TI{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h2 mb-0">Servicios</h1>
+  <a class="btn btn-primary" href="/servicios/nuevo">Nuevo servicio</a>
+</div>
+
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% endif %}
+
+{% if services %}
+<div class="table-responsive">
+  <table class="table table-striped align-middle">
+    <thead>
+      <tr>
+        <th>Nombre</th>
+        <th>Equipo</th>
+        <th>Criticidad</th>
+        <th>Estado</th>
+        <th>Tecnología</th>
+        <th>Repositorio</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for service in services %}
+      <tr>
+        <td>{{ service.name }}</td>
+        <td>{{ service.team.name }}</td>
+        <td>
+          {% set codigo = service.criticality.value %}
+          {% if codigo == "ALTA" %}
+          <span class="badge text-bg-danger">ALTA</span>
+          {% elif codigo == "MEDIA" %}
+          <span class="badge text-bg-warning">MEDIA</span>
+          {% elif codigo == "BAJA" %}
+          <span class="badge text-bg-success">BAJA</span>
+          {% else %}
+          {{ codigo }}
+          {% endif %}
+        </td>
+        <td>{{ service.status.value }}</td>
+        <td>{{ service.technology or "" }}</td>
+        <td>
+          {% if service.repo_url %}
+          <a href="{{ service.repo_url }}">{{ service.repo_url }}</a>
+          {% endif %}
+        </td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-outline-primary" href="/servicios/{{ service.id }}/editar">Editar</a>
+          <a class="btn btn-sm btn-outline-danger" href="/servicios/{{ service.id }}/eliminar">Eliminar</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>No hay servicios registrados.</p>
+{% endif %}
+{% endblock %}

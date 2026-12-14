@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} · Catálogo de Servicios TI{% endblock %}
+
+{% block content %}
+<h1 class="h2">{{ titulo }}</h1>
+
+{% if not teams %}
+<div class="alert alert-warning" role="alert">
+  Para crear un servicio primero registra un equipo.
+</div>
+{% endif %}
+
+{% if errors %}
+<div class="alert alert-danger" role="alert">
+  <ul class="mb-0">
+    {% for mensaje in errors.values() %}
+    <li>{{ mensaje }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="post" action="{{ accion }}" class="col-lg-6" novalidate>
+  <div class="mb-3">
+    <label class="form-label" for="name">Nombre</label>
+    <input
+      class="form-control{% if errors.name %} is-invalid{% endif %}"
+      type="text"
+      id="name"
+      name="name"
+      value="{{ service.name }}"
+    >
+    {% if errors.name %}
+    <div class="invalid-feedback">{{ errors.name }}</div>
+    {% endif %}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="description">Descripción</label>
+    <textarea class="form-control" id="description" name="description" rows="3">{{ service.description }}</textarea>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="team_id">Equipo</label>
+    <select
+      class="form-select{% if errors.team_id %} is-invalid{% endif %}"
+      id="team_id"
+      name="team_id"
+    >
+      <option value="">Selecciona un equipo</option>
+      {% for team in teams %}
+      <option value="{{ team.id }}"{% if service.team_id == team.id %} selected{% endif %}>{{ team.name }}</option>
+      {% endfor %}
+    </select>
+    {% if errors.team_id %}
+    <div class="invalid-feedback">{{ errors.team_id }}</div>
+    {% endif %}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="criticality">Criticidad</label>
+    <select
+      class="form-select{% if errors.criticality %} is-invalid{% endif %}"
+      id="criticality"
+      name="criticality"
+    >
+      <option value="">Selecciona la criticidad</option>
+      {% for item in criticidades %}
+      <option value="{{ item.value }}"{% if service.criticality == item.value %} selected{% endif %}>{{ item.value }}</option>
+      {% endfor %}
+    </select>
+    {% if errors.criticality %}
+    <div class="invalid-feedback">{{ errors.criticality }}</div>
+    {% endif %}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="status">Estado</label>
+    <select
+      class="form-select{% if errors.status %} is-invalid{% endif %}"
+      id="status"
+      name="status"
+    >
+      <option value="">Selecciona el estado</option>
+      {% for item in estados %}
+      <option value="{{ item.value }}"{% if service.status == item.value %} selected{% endif %}>{{ item.value }}</option>
+      {% endfor %}
+    </select>
+    {% if errors.status %}
+    <div class="invalid-feedback">{{ errors.status }}</div>
+    {% endif %}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="technology">Tecnología</label>
+    <input
+      class="form-control"
+      type="text"
+      id="technology"
+      name="technology"
+      value="{{ service.technology }}"
+    >
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="repo_url">Repositorio</label>
+    <input
+      class="form-control{% if errors.repo_url %} is-invalid{% endif %}"
+      type="text"
+      id="repo_url"
+      name="repo_url"
+      value="{{ service.repo_url }}"
+    >
+    {% if errors.repo_url %}
+    <div class="invalid-feedback">{{ errors.repo_url }}</div>
+    {% endif %}
+  </div>
+  <button class="btn btn-primary" type="submit">Guardar</button>
+  <a class="btn btn-outline-secondary" href="/servicios">Cancelar</a>
+</form>
+{% endblock %}
